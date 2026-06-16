@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // DOM Elements
     const refreshBtn = document.getElementById('refresh-btn');
     const refreshIcon = document.getElementById('refresh-icon');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
     const lastUpdatedText = document.getElementById('last-updated-text');
     const searchInput = document.getElementById('search-input');
     const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -52,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     refreshBtn.addEventListener('click', () => loadReleaseNotes(true));
     retryBtn.addEventListener('click', () => loadReleaseNotes(true));
+    exportCsvBtn.addEventListener('click', exportToCSV);
     closeComposerBtn.addEventListener('click', deselectUpdate);
 
     // Search logic
@@ -118,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
         feedLoader.style.display = 'flex';
         errorContainer.style.display = 'none';
         feedContent.style.display = 'none';
+        exportCsvBtn.style.display = 'none';
         refreshIcon.classList.add('spinning');
         refreshBtn.disabled = true;
         
@@ -141,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     
                     feedLoader.style.display = 'none';
                     feedContent.style.display = 'flex';
+                    exportCsvBtn.style.display = 'inline-flex';
                 } else {
                     throw new Error(response.error || 'Unknown error occurred.');
                 }
@@ -150,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 errorMessage.textContent = err.message || 'Could not fetch release notes.';
                 feedLoader.style.display = 'none';
                 errorContainer.style.display = 'flex';
+                exportCsvBtn.style.display = 'none';
             })
             .finally(() => {
                 refreshIcon.classList.remove('spinning');
@@ -241,17 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
         feedContent.innerHTML = '';
 
         // Filter updates
-        const filtered = parsedUpdates.filter(update => {
-            const matchesCategory = activeCategoryFilter === 'all' || 
-                update.category.toLowerCase() === activeCategoryFilter.toLowerCase();
-            
-            const matchesSearch = !searchQuery || 
-                update.text.toLowerCase().includes(searchQuery) ||
-                update.category.toLowerCase().includes(searchQuery) ||
-                update.date.toLowerCase().includes(searchQuery);
-
-            return matchesCategory && matchesSearch;
-        });
+        const filtered = getFilteredUpdates();
 
         if (filtered.length === 0) {
             feedContent.innerHTML = `
@@ -311,14 +306,32 @@ document.addEventListener('DOMContentLoaded', () => {
                             <i class="fa-regular ${selectedUpdateId === update.uid ? 'fa-circle-dot' : 'fa-circle'}"></i>
                             <span>${selectedUpdateId === update.uid ? 'Selected' : 'Select Update'}</span>
                         </span>
-                        <button class="card-tweet-btn" title="Tweet this update">
-                            <i class="fa-brands fa-x-twitter"></i> Tweet
-                        </button>
+                        <div class="card-action-buttons">
+                            <button class="card-copy-btn" title="Copy update to clipboard">
+                                <i class="fa-regular fa-copy"></i> Copy
+                            </button>
+                            <button class="card-tweet-btn" title="Tweet this update">
+                                <i class="fa-brands fa-x-twitter"></i> Tweet
+                            </button>
+                        </div>
                     </div>
                 `;
 
                 // Card Click Selection
                 card.addEventListener('click', (e) => {
+                    // Handle copy button click on card
+                    if (e.target.closest('.card-copy-btn')) {
+                        e.stopPropagation();
+                        // Format update text for clipboard: "Category (Date) - Text"
+                        const copyText = `${update.category} (${update.date}): ${update.text}\n\nLink: ${update.link}`;
+                        navigator.clipboard.writeText(copyText).then(() => {
+                            showToast('Update copied to clipboard!');
+                        }).catch(err => {
+                            console.error('Failed to copy: ', err);
+                            showToast('Failed to copy text', true);
+                        });
+                        return;
+                    }
                     // Prevent card selection from re-triggering if clicking Tweet button directly
                     if (e.target.closest('.card-tweet-btn')) {
                         e.stopPropagation();
@@ -471,6 +484,70 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (computedCount > 280) {
             charCounterWrapper.classList.add('danger');
         }
+    }
+
+    /**
+     * Get the list of updates matching current search & category filters
+     */
+    function getFilteredUpdates() {
+        return parsedUpdates.filter(update => {
+            const matchesCategory = activeCategoryFilter === 'all' || 
+                update.category.toLowerCase() === activeCategoryFilter.toLowerCase();
+            
+            const matchesSearch = !searchQuery || 
+                update.text.toLowerCase().includes(searchQuery) ||
+                update.category.toLowerCase().includes(searchQuery) ||
+                update.date.toLowerCase().includes(searchQuery);
+
+            return matchesCategory && matchesSearch;
+        });
+    }
+
+    /**
+     * Export the filtered updates list to a CSV file
+     */
+    function exportToCSV() {
+        const filtered = getFilteredUpdates();
+        if (filtered.length === 0) {
+            showToast('No updates to export', true);
+            return;
+        }
+
+        const headers = ['Date', 'Category', 'Update Text', 'Source Link'];
+        const rows = filtered.map(u => [
+            u.date,
+            u.category,
+            u.text.replace(/"/g, '""'), // Escape double quotes for CSV format compliance
+            u.link
+        ]);
+
+        const csvRows = [headers.join(','), ...rows.map(r => r.map(val => `"${val}"`).join(','))];
+        const csvString = csvRows.join('\n');
+
+        const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        // Formulate a dynamic, descriptive filename
+        let filename = 'bigquery_release_notes';
+        if (activeCategoryFilter !== 'all') {
+            filename += `_${activeCategoryFilter.toLowerCase()}`;
+        }
+        if (searchQuery) {
+            // Sanitize query to be safe for filenames
+            const sanitizedQuery = searchQuery.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            filename += `_${sanitizedQuery}`;
+        }
+        filename += `_${new Date().toISOString().slice(0, 10)}.csv`;
+
+        link.setAttribute('href', url);
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('CSV exported successfully!');
     }
 
     /**
