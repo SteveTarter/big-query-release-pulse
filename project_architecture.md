@@ -6,35 +6,51 @@ This document provides a detailed breakdown of the **BigQuery Release Pulse** we
 
 ## 1. System Architecture Overview
 
-```mermaid
-graph TD
-    subgraph Client [Browser Client (Vanilla JS/CSS/HTML)]
-        UI["Dashboard UI (index.html)"]
-        JS["State & Interaction Manager (app.js)"]
-        Composer["Tweet Composer & Progress Ring"]
-        Filter["Search & Category Filter Engine"]
-    end
-    
-    subgraph Server [Flask Backend]
-        App["Flask App (app.py)"]
-        Cache[("In-Memory Cache (10-min TTL)")]
-    end
-    
-    subgraph External [Google Cloud Docs]
-        XML["BigQuery XML Feed (.xml)"]
-    end
-    
-    subgraph Twitter ["Twitter / X"]
-        Intent["Twitter Web Intent URL"]
-    end
-    
-    UI -->|User Interactions| JS
-    JS -->|REST API Request: GET /api/release-notes| App
-    App -->|Reads/Writes| Cache
-    App -->|HTTP GET Request (on cache miss)| XML
-    XML -->|XML Data Response| App
-    App -->|JSON Payload Response| JS
-    JS -->|Generates Web Intent| Intent
+```
++-------------------------------------------------------------+
+|                     BROWSER CLIENT                          |
+|  (HTML5 Dashboard + CSS Glassmorphism + Vanilla JS App)     |
+|                                                             |
+|   +------------------+         +-------------------------+  |
+|   |   Search Bar &   |         |     Tweet Composer      |  |
+|   | Category Filters |<------->|  & Progress Indicator   |  |
+|   +------------------+         +-------------------------+  |
+|            ^                                ^               |
+|            |                                |               |
+|            v                                v               |
+|   +------------------------------------------------------+  |
+|   |         State & UI Action Handler (app.js)           |  |
+|   +------------------------------------------------------+  |
++------------------------------------+------------------------+
+                                     |
+                         GET /api/release-notes
+                                     |
+                                     v
++------------------------------------+------------------------+
+|                     FLASK BACKEND SERVER                    |
+|                                                             |
+|                 +-----------------------+                   |
+|                 |    Flask Controller   |                   |
+|                 |       (app.py)        |                   |
+|                 +-----------+-----------+                   |
+|                             |                               |
+|                     Check / Read / Write                    |
+|                             v                               |
+|                 +-----------+-----------+                   |
+|                 |    In-Memory Cache    |                   |
+|                 |    (10-Minute TTL)    |                   |
+|                 +-----------------------+                   |
++----------------------------+--------------------------------+
+                             |
+                     HTTP GET (Cache Miss)
+                             |
+                             v
++----------------------------+--------------------------------+
+|                   EXTERNAL DATA SOURCE                      |
+|                                                             |
+|                Google Cloud Release Feed                    |
+|             (BigQuery XML Atom Feed Document)               |
++-------------------------------------------------------------+
 ```
 
 ---
@@ -90,69 +106,54 @@ The client renders the dashboard interface and manages state, user input, and AP
 
 The sequence diagram below displays how the request and response flow through the system when a user loads the page or clicks the **Refresh** button.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Browser as Client (app.js)
-    participant Flask as Server (app.py)
-    participant Cache as Memory Cache
-    participant Google as Google Cloud Feed
-
-    User->>Browser: Opens Page / Clicks "Refresh"
-    Note over Browser: Start spinning refresh icon
-    Browser->>Flask: GET /api/release-notes?force=true
-    
-    alt cache is valid AND force != true
-        Flask->>Cache: Read Cache
-        Cache-->>Flask: Return cached JSON
-    else cache expired OR force == true
-        Flask->>Google: GET /feeds/bigquery-release-notes.xml
-        Google-->>Flask: Return XML Atom Feed Data
-        Flask->>Flask: Parse XML to JSON list
-        Flask->>Cache: Write data and update timestamp
-    end
-    
-    Flask-->>Browser: Return JSON Payload (status: success, data: [...])
-    
-    Note over Browser: Stop spinning refresh icon
-    Browser->>Browser: DOMParser splits HTML blocks into structured objects
-    Browser->>Browser: Group updates by date and render cards
-    Browser-->>User: Visual update list displayed
+```
+User            Browser Client (app.js)         Flask Server (app.py)           GCP Feed
+ |                       |                              |                           |
+ |--- [1] Opens Page --->|                              |                           |
+ |                       |--- [2] GET /api/release ---->|                           |
+ |                       |                                                          |
+ |                       |                  [3] Check Cache                         |
+ |                       |                  +-----------------------+               |
+ |                       |                  | Valid? -> Serve cache |               |
+ |                       |                  | Expired? -> Fetch GCP |               |
+ |                       |                  +-----------+-----------+               |
+ |                       |                              |                           |
+ |                       |                       (Cache Expired)                    |
+ |                       |                              |--- [4] GET XML Feed ----->|
+ |                       |                              |<-- [5] Return XML --------|
+ |                       |                  +-----------+-----------+               |
+ |                       |                  | Parse XML to JSON     |               |
+ |                       |                  | Save to Memory Cache  |               |
+ |                       |                  +-----------+-----------+               |
+ |                       |<-- [6] JSON Feed Data -------|                           |
+ |                       |                                                          |
+ |                       | [7] DOMParser splits content                             |
+ |                       |     into separate update cards                           |
+ |                       |                                                          |
+ |<-- [8] Render Cards --|                                                          |
 ```
 
 ---
 
 ## 5. Sample Flow: Drafting & Tweeting an Update
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant UI as Client (UI / HTML)
-    participant JS as Client Logic (app.js)
-    participant Clipboard as Browser Clipboard API
-    participant Twitter as Twitter / X Web Intent
-
-    User->>UI: Clicks an Update Card
-    UI->>JS: Trigger selectUpdate(update)
-    JS->>UI: Show Composer, Hide empty state
-    JS->>UI: Render details HTML, force links to open in new tab
-    JS->>JS: Format default tweet text
-    Note over JS: Text = Title + Category + Truncated Text + Link + Hashtags
-    JS->>UI: Set textarea value and calculate progress ring
-    UI-->>User: Editable composer and Twitter preview visible
-    
-    alt User clicks "Copy Text"
-        User->>UI: Click "Copy Text"
-        UI->>JS: Trigger clipboard copy
-        JS->>Clipboard: navigator.clipboard.writeText(text)
-        Clipboard-->>JS: Copy success
-        JS->>UI: Slide-in toast notification "Draft copied to clipboard!"
-    else User clicks "Post on X"
-        User->>UI: Click "Post on X"
-        UI->>JS: Build urlencoded intent link
-        JS->>Twitter: Open new window to https://twitter.com/intent/tweet?text=...
-        Twitter-->>User: Pre-populated Tweet screen shown
-    end
+```
+User            Browser Client (app.js)         Clipboard API           X (Twitter)
+ |                       |                            |                      |
+ |--- [1] Click Card --->|                            |                      |
+ |                       | [2] Format Tweet Template  |                      |
+ |                       |     (Truncate & URL logic) |                      |
+ |                       |                            |                      |
+ |<-- [3] Show Composer -|                            |                      |
+ |                       |                            |                      |
+ |=== USER ACTION: COPY TWEET =======================================================|
+ |                       |                            |                      |
+ |--- [4] Click Copy --->|                            |                      |
+ |                       |--- [5] Write to Clipboard >|                      |
+ |                       |<-- [6] Copy Success -------|                      |
+ |<-- [7] Toast Alert ---|                            |                      |
+ |                       |                            |                      |
+ |=== USER ACTION: SHARE ON X =======================================================|
+ |                       |                            |                      |
+ |--- [8] Click Post --->|----------------------------+--- [9] Open Intent ->|
 ```
