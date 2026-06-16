@@ -16,6 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const refreshBtn = document.getElementById('refresh-btn');
     const refreshIcon = document.getElementById('refresh-icon');
     const exportCsvBtn = document.getElementById('export-csv-btn');
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const themeIcon = document.getElementById('theme-icon');
     const lastUpdatedText = document.getElementById('last-updated-text');
     const searchInput = document.getElementById('search-input');
     const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -55,6 +57,30 @@ document.addEventListener('DOMContentLoaded', () => {
     retryBtn.addEventListener('click', () => loadReleaseNotes(true));
     exportCsvBtn.addEventListener('click', exportToCSV);
     closeComposerBtn.addEventListener('click', deselectUpdate);
+
+    // Theme toggler logic
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    if (savedTheme === 'light') {
+        document.body.classList.add('light-theme');
+        themeIcon.className = 'fa-solid fa-moon';
+    } else {
+        document.body.classList.remove('light-theme');
+        themeIcon.className = 'fa-solid fa-sun';
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+        const isLightTheme = document.body.classList.toggle('light-theme');
+        if (isLightTheme) {
+            themeIcon.className = 'fa-solid fa-moon';
+            localStorage.setItem('theme', 'light');
+            showToast('Switched to Light Theme');
+        } else {
+            themeIcon.className = 'fa-solid fa-sun';
+            localStorage.setItem('theme', 'dark');
+            showToast('Switched to Dark Theme');
+        }
+        updateTweetCharacterCount();
+    });
 
     // Search logic
     searchInput.addEventListener('input', (e) => {

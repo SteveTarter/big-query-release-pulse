@@ -10,6 +10,7 @@
     --bg-panel-solid: #101625;
     --border-color: rgba(255, 255, 255, 0.05);
     --border-color-hover: rgba(255, 255, 255, 0.12);
+    --progress-ring-bg: rgba(255, 255, 255, 0.05);
     
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
@@ -994,7 +995,7 @@ body {
 }
 
 .progress-ring__circle-bg {
-    stroke: rgba(255, 255, 255, 0.05);
+    stroke: var(--progress-ring-bg);
 }
 
 .progress-ring__circle {
@@ -1111,4 +1112,115 @@ body {
     .category-filters {
         justify-content: center;
     }
+}
+
+/* Light Theme Overrides */
+body.light-theme {
+    --bg-dark: #f1f5f9; /* Slate 100 */
+    --bg-panel: rgba(255, 255, 255, 0.75); /* Translucent white */
+    --bg-panel-solid: #ffffff;
+    --border-color: rgba(15, 23, 42, 0.08);
+    --border-color-hover: rgba(15, 23, 42, 0.15);
+    --progress-ring-bg: rgba(15, 23, 42, 0.08);
+    
+    --text-primary: #0f172a; /* Slate 900 */
+    --text-secondary: #475569; /* Slate 600 */
+    --text-muted: #64748b; /* Slate 500 */
+}
+
+/* Light Theme Component Specific Adjustments */
+body.light-theme .bg-glow {
+    opacity: 0.04;
+}
+
+body.light-theme .search-box input {
+    background: rgba(255, 255, 255, 0.8);
+    color: #0f172a;
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+body.light-theme .search-box input:focus {
+    background: #ffffff;
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 12px rgba(0, 242, 254, 0.12);
+}
+
+body.light-theme .search-box input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.8;
+}
+
+body.light-theme .filter-pill {
+    background: rgba(15, 23, 42, 0.03);
+    border-color: rgba(15, 23, 42, 0.06);
+}
+
+body.light-theme .filter-pill:hover {
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.12);
+    color: var(--text-primary);
+}
+
+body.light-theme .filter-pill.active {
+    background: rgba(0, 242, 254, 0.08);
+    border-color: rgba(0, 242, 254, 0.3);
+    color: var(--accent-blue);
+}
+
+body.light-theme .update-card {
+    background: rgba(255, 255, 255, 0.55);
+}
+
+body.light-theme .update-card:hover {
+    background: rgba(255, 255, 255, 0.85);
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+body.light-theme .update-card.selected {
+    background: #ffffff;
+    border-color: rgba(0, 242, 254, 0.4);
+}
+
+body.light-theme .update-preview-box {
+    background: rgba(15, 23, 42, 0.03);
+    border-color: rgba(15, 23, 42, 0.06);
+}
+
+body.light-theme .tweet-card {
+    background: rgba(15, 23, 42, 0.02);
+    border-color: rgba(15, 23, 42, 0.06);
+}
+
+body.light-theme .tweet-body textarea {
+    color: #0f172a;
+}
+
+body.light-theme .btn-secondary {
+    background: rgba(15, 23, 42, 0.04);
+    color: #0f172a;
+    border-color: rgba(15, 23, 42, 0.08);
+}
+
+body.light-theme .btn-secondary:hover {
+    background: rgba(15, 23, 42, 0.08);
+    border-color: rgba(15, 23, 42, 0.15);
+}
+
+body.light-theme ::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.15);
+    border-color: #f1f5f9;
+}
+
+body.light-theme ::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 23, 42, 0.3);
+}
+
+body.light-theme .status-indicator {
+    background: rgba(15, 23, 42, 0.03);
+    border-color: rgba(15, 23, 42, 0.06);
+}
+
+body.light-theme .logo-icon {
+    background: rgba(0, 242, 254, 0.06);
+    border-color: rgba(0, 242, 254, 0.2);
 }

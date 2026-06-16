@@ -42,6 +42,9 @@
                     <span class="status-dot green"></span>
                     <span id="last-updated-text">Updating...</span>
                 </div>
+                <button id="theme-toggle-btn" class="btn btn-secondary btn-icon" title="Toggle Light/Dark Theme">
+                    <i class="fa-solid fa-sun" id="theme-icon"></i>
+                </button>
                 <button id="export-csv-btn" class="btn btn-secondary btn-icon" title="Export current list to CSV" style="display: none;">
                     <i class="fa-solid fa-file-csv"></i>
                     <span>Export CSV</span>
@@ -159,7 +162,7 @@
                                     <div class="tweet-footer">
                                         <div class="character-counter-wrapper">
                                             <svg class="progress-ring" width="24" height="24">
-                                                <circle class="progress-ring__circle-bg" stroke="#1d2a3a" stroke-width="2.5" fill="transparent" r="10" cx="12" cy="12"/>
+                                                <circle class="progress-ring__circle-bg" stroke-width="2.5" fill="transparent" r="10" cx="12" cy="12"/>
                                                 <circle id="char-progress-ring" class="progress-ring__circle" stroke="#00f2fe" stroke-width="2.5" fill="transparent" r="10" cx="12" cy="12"/>
                                             </svg>
                                             <span id="char-count">0 / 280</span>
